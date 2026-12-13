@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>CarWorld</title>
+  <link rel="stylesheet" href="style.css">
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "./vendor/three/three.module.js",
+        "three/addons/": "./vendor/three/addons/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <main>
+    <div id="stage">
+      <canvas id="view"></canvas>
+      <canvas id="model-view"></canvas>
+      <div id="speed"></div>
+    </div>
+    <aside>
+      <h1>CarWorld</h1>
+      <div id="status">loading…</div>
+
+      <section class="card">
+        <div class="label" id="preview-label">Model input (64 × 64)</div>
+        <canvas id="preview"></canvas>
+      </section>
+
+      <div id="help" class="help"></div>
+
+      <form id="settings" class="card">
+        <div class="label">Settings (reloads the page)</div>
+        <label>Mode
+          <select name="mode">
+            <option value="drive">drive (keyboard)</option>
+            <option value="collect">collect (autopilots)</option>
+          </select>
+        </label>
+        <label>Series <input name="series" size="14"></label>
+        <label><input type="checkbox" name="signs"> signs before turns</label>
+        <label><input name="distance" type="number" min="0" max="400" step="5"> m before the turn</label>
+        <label>Fog at <input name="fog" type="number" min="10" max="300" step="5"> m</label>
+        <label>Cars <input name="cars" type="number" min="1" max="16"></label>
+        <label>Seed <input name="seed" size="10" placeholder="random"></label>
+        <button type="submit">Apply</button>
+      </form>
+    </aside>
+  </main>
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>
