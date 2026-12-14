@@ -1,28 +1,14 @@
 import * as THREE from 'three';
 import { Sky } from 'three/addons/objects/Sky.js';
 import { CarModel } from './car-model.js';
-import { buildLandscape, disposeLandscape } from './landscape.js';
-import { softDiscTexture } from './textures.js';
+import { buildLandscape, disposeLandscape } from '../scenery/landscape.js';
+import { bakeSkyEnvironment, configureSky, createSkyLight, createSunLight, placeSun } from '../scenery/sky.js';
+import { softDiscTexture } from '../scenery/textures.js';
 
 export const CAMERA_MODES = ['chase', 'hood', 'model'];
 
-const SUN_ELEVATION_DEG = 26;
-const SUN_AZIMUTH_DEG = 200;
 const CHASE_DISTANCE = 6.8;
 const CHASE_HEIGHT = 2.5;
-
-function configureSky(uniforms, sun, cloudCoverage) {
-  uniforms.turbidity.value = 7;
-  uniforms.rayleigh.value = 1.4;
-  uniforms.mieCoefficient.value = 0.006;
-  uniforms.mieDirectionalG.value = 0.86;
-  uniforms.sunPosition.value.copy(sun);
-  if (uniforms.cloudCoverage) {
-    uniforms.cloudCoverage.value = cloudCoverage;
-    uniforms.cloudDensity.value = 0.45;
-    uniforms.cloudElevation.value = 0.55;
-  }
-}
 
 class Particles {
   constructor(scene, capacity = 180) {
@@ -68,28 +54,16 @@ export class Showcase {
     this.renderer = renderer;
     this.cfg = cfg;
     this.scene = new THREE.Scene();
-    this.sun = new THREE.Vector3().setFromSphericalCoords(
-      1,
-      THREE.MathUtils.degToRad(90 - SUN_ELEVATION_DEG),
-      THREE.MathUtils.degToRad(SUN_AZIMUTH_DEG),
-    );
-
     this.sky = new Sky();
     this.sky.scale.setScalar(9000);
-    configureSky(this.sky.material.uniforms, this.sun, 0.35);
+    configureSky(this.sky.material.uniforms, 0.35);
     this.scene.add(this.sky);
-    this.scene.environment = this.bakeEnvironment();
+    this.scene.environment = bakeSkyEnvironment(renderer);
     this.scene.environmentIntensity = 0.3;
     this.scene.fog = new THREE.FogExp2(0xc6d0d9, 0.0006);
 
-    this.light = new THREE.DirectionalLight(0xffe0bd, 3.2);
-    this.light.castShadow = true;
-    this.light.shadow.mapSize.set(2048, 2048);
-    this.light.shadow.bias = -0.0004;
-    this.light.shadow.normalBias = 0.03;
-    Object.assign(this.light.shadow.camera, { left: -45, right: 45, top: 45, bottom: -45, near: 1, far: 400 });
-    this.light.shadow.camera.updateProjectionMatrix();
-    this.scene.add(this.light, this.light.target, new THREE.HemisphereLight(0xc2d8ff, 0x4d5a2c, 0.5));
+    this.light = createSunLight(2048, 45);
+    this.scene.add(this.light, this.light.target, createSkyLight());
 
     this.car = new CarModel();
     this.scene.add(this.car.root);
@@ -100,18 +74,6 @@ export class Showcase {
     this.track = null;
     this.cameraReady = false;
     this.time = 0;
-  }
-
-  bakeEnvironment() {
-    const pmrem = new THREE.PMREMGenerator(this.renderer);
-    const scene = new THREE.Scene();
-    const sky = new Sky();
-    sky.scale.setScalar(50);
-    configureSky(sky.material.uniforms, this.sun, 0);
-    scene.add(sky);
-    const texture = pmrem.fromScene(scene, 0, 0.1, 100).texture;
-    pmrem.dispose();
-    return texture;
   }
 
   nextCamera() {
@@ -160,9 +122,7 @@ export class Showcase {
     this.particles.update(dt);
     this.placeCamera(pose, speed, dt, car.onRoad);
 
-    this.light.position.set(pose.x + this.sun.x * 150, this.sun.y * 150, pose.z + this.sun.z * 150);
-    this.light.target.position.set(pose.x, 0, pose.z);
-    this.light.target.updateMatrixWorld();
+    placeSun(this.light, pose.x, pose.z);
     this.sky.position.copy(this.camera.position);
     this.time += dt;
     if (this.sky.material.uniforms.time) this.sky.material.uniforms.time.value = this.time;

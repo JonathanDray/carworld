@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { softDiscTexture } from './textures.js';
+import { softDiscTexture } from '../scenery/textures.js';
 
 const HALF_WHEELBASE = 1.35;
 const HALF_TRACK = 0.8;

@@ -115,3 +115,33 @@ export function buildDecor(track, cfg, materials) {
 export function disposeGeometries(object) {
   object.traverse((child) => child.geometry?.dispose());
 }
+
+export class FlatScenery {
+  constructor(cfg, materials) {
+    this.cfg = cfg;
+    this.materials = materials;
+    this.scene = new THREE.Scene();
+    this.scene.background = rawColor(cfg.colors.sky);
+    this.scene.fog = new THREE.Fog(rawColor(cfg.colors.sky), cfg.fog.near, cfg.fog.far);
+    this.ground = new THREE.Mesh(new THREE.PlaneGeometry(800, 800), materials.grass);
+    this.ground.rotation.x = -Math.PI / 2;
+    this.ground.position.y = -0.02;
+    this.scene.add(this.ground);
+    this.far = cfg.fog.far + 10;
+    this.decor = null;
+  }
+
+  load(track) {
+    if (this.decor) {
+      this.scene.remove(this.decor);
+      disposeGeometries(this.decor);
+    }
+    this.decor = buildDecor(track, this.cfg, this.materials);
+    this.scene.add(this.decor);
+  }
+
+  follow(x, z) {
+    this.ground.position.x = x;
+    this.ground.position.z = z;
+  }
+}

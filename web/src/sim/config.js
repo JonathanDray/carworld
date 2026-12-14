@@ -3,6 +3,7 @@ export const FORMAT_VERSION = 1;
 export function defaultConfig() {
   return {
     mode: 'drive',
+    view: 'scenic',
     dt: 0.05,
     imageSize: 64,
     collectCars: 16,
@@ -69,6 +70,7 @@ export function applyQuery(cfg, search) {
   };
 
   if (query.has('mode')) cfg.mode = query.get('mode') === 'collect' ? 'collect' : 'drive';
+  if (query.has('view')) cfg.view = query.get('view') === 'flat' ? 'flat' : 'scenic';
   if (query.has('signs')) cfg.signs.enabled = query.get('signs') !== '0';
   if (query.has('seed')) cfg.seed = Math.floor(number('seed', 1));
   if (query.has('series')) cfg.series = sanitizeSeries(query.get('series')) || cfg.series;

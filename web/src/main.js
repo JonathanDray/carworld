@@ -3,9 +3,8 @@ import { defaultConfig, applyQuery } from './sim/config.js';
 import { episodeSeed } from './sim/rng.js';
 import { STATE_FIELDS } from './sim/car.js';
 import { AutoDriver, RandomDriver, KeyboardDriver } from './sim/drivers.js';
-import { createMaterials } from './model/decor.js';
 import { World } from './model/world.js';
-import { Capture } from './model/capture.js';
+import { createCapture } from './model/capture.js';
 import { EpisodeRecorder, Uploader } from './recording.js';
 import { Showcase } from './showcase/showcase.js';
 
@@ -40,7 +39,6 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 
 const showcase = new Showcase(renderer, cfg);
 if (query.get('camera') === 'model') showcase.mode = 'model';
-const materials = createMaterials(cfg);
 const uploader = new Uploader();
 const keys = new Set();
 const image = new Uint8Array(cfg.imageSize * cfg.imageSize * 3);
@@ -123,8 +121,8 @@ function stepWorld(world, driver, capture, slot, recorder) {
 }
 
 function runDrive() {
-  const world = new World(cfg, materials);
-  const capture = new Capture(renderer, 1, cfg.imageSize);
+  const capture = createCapture(renderer, cfg, 1);
+  const world = new World(cfg, capture.createScenery());
   const recorder = new EpisodeRecorder(cfg);
   const driver = new KeyboardDriver(keys);
   let trackNumber = 0;
@@ -203,8 +201,8 @@ function runDrive() {
 
 function runCollect() {
   const count = cfg.collectCars;
-  const worlds = Array.from({ length: count }, () => new World(cfg, materials));
-  const capture = new Capture(renderer, count, cfg.imageSize);
+  const capture = createCapture(renderer, cfg, count);
+  const worlds = Array.from({ length: count }, () => new World(cfg, capture.createScenery()));
   const recorders = worlds.map(() => new EpisodeRecorder(cfg));
   const drivers = new Array(count);
   const episodes = new Array(count).fill(0);
@@ -273,7 +271,7 @@ function runCollect() {
     dom.status.innerHTML = [
       running ? `<b>${framesPerSecond} frames/s</b>` : '<b>PAUSED</b> · Space to resume',
       `camera: ${CAMERA_LABELS[showcase.mode]}`,
-      `series “${cfg.series}” · ${count} cars · ${signs} · fog ${cfg.fog.far} m`,
+      `series “${cfg.series}” · ${count} cars · ${cfg.view} view · ${signs} · fog ${cfg.fog.far} m`,
       `frames produced: ${totalFrames}`,
       uploadLine(),
       recorderStatus,
@@ -287,6 +285,7 @@ function runCollect() {
 function bindSettings() {
   const fields = dom.settings.elements;
   fields.mode.value = cfg.mode;
+  fields.view.value = cfg.view;
   fields.series.value = cfg.series;
   fields.signs.checked = cfg.signs.enabled;
   fields.distance.value = cfg.signs.distance;
@@ -296,6 +295,7 @@ function bindSettings() {
     event.preventDefault();
     const params = new URLSearchParams({
       mode: fields.mode.value,
+      view: fields.view.value,
       series: fields.series.value,
       signs: fields.signs.checked ? '1' : '0',
       distance: fields.distance.value,
