@@ -23,7 +23,7 @@ export function defaultConfig() {
       postSpacing: 20,
       dashLength: 3,
       dashGap: 3,
-      maxAttempts: 60,
+      maxAttempts: 40,
     },
     fog: { near: 5, far: 35 },
     signs: { enabled: false, distance: 60 },

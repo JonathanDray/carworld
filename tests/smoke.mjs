@@ -35,14 +35,43 @@ function play(cfg, seed, driverName) {
   const start = performance.now();
   const tracks = Array.from({ length: 200 }, (_, k) => generateTrack(new Rng(episodeSeed(7, 0, k + 1)), cfg));
   const ms = (performance.now() - start) / tracks.length;
-  const attempts = tracks.map((t) => t.attempts);
-  console.log(`\ntracks: ${ms.toFixed(1)} ms each, ${mean(attempts).toFixed(1)} attempts on average (max ${Math.max(...attempts)})`);
-  check(tracks.every((t) => t.n >= cfg.track.length), 'every track reaches the requested length');
-  const crossing = tracks.filter((t) => t.selfApproach).length;
-  check(crossing <= 2, `tracks that come back close to themselves: ${crossing} / 200`);
+  const turns = tracks.map((t) => t.segments.filter((s) => s.type === 'turn').length);
+  const draws = mean(tracks.map((t, k) => t.draws / turns[k]));
+  console.log(`\ntracks: ${ms.toFixed(1)} ms each, ${draws.toFixed(2)} draws per turn on average`);
+  const short = tracks.filter((t) => !t.complete).length;
+  check(short <= 2, `tracks stopped early because every shape came back close to the road: ${short} / 200`);
+  check(tracks.every((t) => t.n >= 1000), 'every track is at least 1000 m long');
   const directions = tracks.flatMap((t) => t.segments.filter((s) => s.type === 'turn').map((s) => s.direction));
   const rightShare = directions.filter((d) => d > 0).length / directions.length;
   check(Math.abs(rightShare - 0.5) < 0.05, `right turns: ${(100 * rightShare).toFixed(1)} % of ${directions.length}`);
+}
+
+for (const distance of [null, 160]) {
+  const cfg = defaultConfig();
+  if (distance !== null) Object.assign(cfg.signs, { enabled: true, distance });
+  let pairs = 0;
+  let alternations = 0;
+  const bySharpness = { gentle: [0, 0], sharp: [0, 0] };
+  for (let k = 1; k <= 1000; k++) {
+    const turns = generateTrack(new Rng(episodeSeed(13, distance ?? 0, k)), cfg).segments.filter((s) => s.type === 'turn');
+    for (let i = 1; i < turns.length; i++) {
+      const changed = turns[i].direction !== turns[i - 1].direction;
+      pairs++;
+      if (changed) alternations++;
+      const angle = (turns[i - 1].end - turns[i - 1].start) / turns[i - 1].radius;
+      const bin = angle < 1.0 ? bySharpness.gentle : angle > 1.5 ? bySharpness.sharp : null;
+      if (bin) {
+        bin[0]++;
+        if (changed) bin[1]++;
+      }
+    }
+  }
+  const share = alternations / pairs;
+  const label = distance === null ? 'no signs' : `signs ${distance} m before turns`;
+  check(Math.abs(share - 0.5) < 0.03, `the next turn is independent of the previous one (${label}): ${(100 * share).toFixed(1)} % of ${pairs} pairs change direction`);
+  for (const [name, [count, changed]] of Object.entries(bySharpness)) {
+    check(Math.abs(changed / count - 0.5) < 0.04, `  ... and of how sharp it was (${name}): ${(100 * changed / count).toFixed(1)} % of ${count} pairs change direction`);
+  }
 }
 
 {

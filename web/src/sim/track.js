@@ -3,6 +3,7 @@ export const RIGHT = 1;
 
 const MIN_SELF_GAP_ALONG_TRACK = 150;
 const MAX_SELF_GAP_DISTANCE = 60;
+const CLEARANCE_AHEAD = 400;
 
 export function rightOf(heading) {
   return [-Math.sin(heading), Math.cos(heading)];
@@ -15,89 +16,133 @@ export function wrapAngle(angle) {
 }
 
 export function generateTrack(rng, cfg) {
-  const minGap = Math.min(cfg.fog.far, MAX_SELF_GAP_DISTANCE) + cfg.track.width + 5;
-  let track = null;
-  for (let attempt = 1; attempt <= cfg.track.maxAttempts; attempt++) {
-    track = drawTrack(rng, cfg);
-    track.attempts = attempt;
-    track.selfApproach = approachesItself(track, minGap);
-    if (!track.selfApproach) break;
-  }
-  return track;
-}
-
-function drawTrack(rng, cfg) {
   const T = cfg.track;
   const signs = cfg.signs;
-  const xs = [];
-  const zs = [];
-  const headings = [];
-  const curvatures = [];
+  const minGap = Math.min(cfg.fog.far, MAX_SELF_GAP_DISTANCE) + T.width + 5;
+  const path = new Path();
   const segments = [];
   const signList = [];
-  let x = 0;
-  let z = 0;
-  let heading = 0;
-
-  const advance = (curvature) => {
-    xs.push(x);
-    zs.push(z);
-    headings.push(heading);
-    curvatures.push(curvature);
-    const mid = heading + 0.5 * curvature;
-    x += Math.cos(mid);
-    z += Math.sin(mid);
-    heading += curvature;
-  };
-
-  const straight = (length) => {
-    segments.push({ type: 'straight', start: xs.length, end: xs.length + length, direction: 0, radius: 0 });
-    for (let i = 0; i < length; i++) advance(0);
-  };
-
-  const turn = (direction, radius, angle) => {
-    const length = Math.max(2, Math.round(radius * angle));
-    segments.push({ type: 'turn', start: xs.length, end: xs.length + length, direction, radius });
-    for (let i = 0; i < length; i++) advance(direction / radius);
-  };
-
   const signRoom = Math.ceil(signs.distance) + 15;
-  straight(signs.enabled ? Math.max(60, signRoom + 15) : 60);
+  let draws = 0;
+  let skipped = 0;
 
-  while (xs.length < T.length) {
-    const direction = rng.sign();
-    const radius = rng.range(T.radiusMin, T.radiusMax);
-    const angle = (rng.range(T.angleMinDeg, T.angleMaxDeg) * Math.PI) / 180;
-    if (signs.enabled) signList.push({ s: xs.length - signs.distance, direction, turn: xs.length });
-    turn(direction, radius, angle);
-    const length = rng.int(T.straightMin, T.straightMax);
-    straight(signs.enabled ? Math.max(length, signRoom) : length);
+  segments.push(path.straight(signs.enabled ? Math.max(60, signRoom + 15) : 60));
+  while (path.length < T.length) {
+    const start = path.length;
+    const shapes = [LEFT, RIGHT].map((direction) => findShape(path, rng, cfg, direction, minGap, signRoom));
+    draws += shapes.reduce((total, shape) => total + shape.draws, 0);
+    if (shapes.every((shape) => shape.fits)) {
+      const direction = rng.sign();
+      const shape = shapes[direction === LEFT ? 0 : 1];
+      if (signs.enabled) signList.push({ s: start - signs.distance, direction, turn: start });
+      segments.push(path.turn(direction, shape.radius, shape.angle), path.straight(shape.length));
+      continue;
+    }
+    const mark = path.mark();
+    path.straight(rng.int(T.straightMin, T.straightMax));
+    if (path.approachesItself(start, minGap)) {
+      path.restore(mark);
+      break;
+    }
+    segments[segments.length - 1].end = path.length;
+    skipped++;
   }
-  advance(0);
+  path.advance(0);
 
   return {
-    n: xs.length,
+    n: path.length,
     width: T.width,
-    xs: Float64Array.from(xs),
-    zs: Float64Array.from(zs),
-    headings: Float64Array.from(headings),
-    curvatures: Float64Array.from(curvatures),
+    xs: Float64Array.from(path.xs),
+    zs: Float64Array.from(path.zs),
+    headings: Float64Array.from(path.headings),
+    curvatures: Float64Array.from(path.curvatures),
     segments,
     signs: signList,
+    draws,
+    skipped,
+    complete: path.length >= T.length,
   };
 }
 
-function approachesItself(track, minGap) {
-  const limit = minGap * minGap;
-  const { xs, zs, n } = track;
-  for (let i = 0; i < n; i += 2) {
-    for (let j = 0; j < i - MIN_SELF_GAP_ALONG_TRACK; j += 2) {
-      const dx = xs[i] - xs[j];
-      const dz = zs[i] - zs[j];
-      if (dx * dx + dz * dz < limit) return true;
-    }
+function findShape(path, rng, cfg, direction, minGap, signRoom) {
+  const T = cfg.track;
+  const start = path.length;
+  const mark = path.mark();
+  for (let attempt = 1; attempt <= T.maxAttempts; attempt++) {
+    const shape = {
+      radius: rng.range(T.radiusMin, T.radiusMax),
+      angle: (rng.range(T.angleMinDeg, T.angleMaxDeg) * Math.PI) / 180,
+      length: Math.max(rng.int(T.straightMin, T.straightMax), cfg.signs.enabled ? signRoom : 0),
+    };
+    path.turn(direction, shape.radius, shape.angle);
+    path.straight(shape.length + CLEARANCE_AHEAD);
+    const fits = !path.approachesItself(start, minGap);
+    path.restore(mark);
+    if (fits) return { ...shape, fits, draws: attempt };
   }
-  return false;
+  return { fits: false, draws: T.maxAttempts };
+}
+
+class Path {
+  constructor() {
+    this.xs = [];
+    this.zs = [];
+    this.headings = [];
+    this.curvatures = [];
+    this.x = 0;
+    this.z = 0;
+    this.heading = 0;
+  }
+
+  get length() {
+    return this.xs.length;
+  }
+
+  advance(curvature) {
+    this.xs.push(this.x);
+    this.zs.push(this.z);
+    this.headings.push(this.heading);
+    this.curvatures.push(curvature);
+    const mid = this.heading + 0.5 * curvature;
+    this.x += Math.cos(mid);
+    this.z += Math.sin(mid);
+    this.heading += curvature;
+  }
+
+  straight(length) {
+    const start = this.length;
+    for (let i = 0; i < length; i++) this.advance(0);
+    return { type: 'straight', start, end: this.length, direction: 0, radius: 0 };
+  }
+
+  turn(direction, radius, angle) {
+    const start = this.length;
+    const length = Math.max(2, Math.round(radius * angle));
+    for (let i = 0; i < length; i++) this.advance(direction / radius);
+    return { type: 'turn', start, end: this.length, direction, radius };
+  }
+
+  mark() {
+    return { length: this.length, x: this.x, z: this.z, heading: this.heading };
+  }
+
+  restore({ length, x, z, heading }) {
+    for (const values of [this.xs, this.zs, this.headings, this.curvatures]) values.length = length;
+    Object.assign(this, { x, z, heading });
+  }
+
+  approachesItself(from, minGap) {
+    const limit = minGap * minGap;
+    const { xs, zs } = this;
+    for (let i = from; i < xs.length; i += 2) {
+      for (let j = 0; j < i - MIN_SELF_GAP_ALONG_TRACK; j += 2) {
+        const dx = xs[i] - xs[j];
+        const dz = zs[i] - zs[j];
+        if (dx * dx + dz * dz < limit) return true;
+      }
+    }
+    return false;
+  }
 }
 
 export function nearestIndex(track, x, z, previous) {
