@@ -20,6 +20,7 @@ DEVICE = "cuda" if torch.cuda.is_available() else "cpu"
 LATENT = 32
 KL_TOLERANCE = 0.5 * LATENT
 PIXELS = 64 * 64 * 3
+FOLDS = 5
 SIGN_BINS = [(5, 10), (10, 15), (15, 20), (20, 25), (25, 30), (30, 35), (40, 60)]
 STATE_TARGETS = [
     ("offset", "lateral offset"),
@@ -121,7 +122,7 @@ def encode_all(model, images, chunk=4096):
 
 
 def linear_probe_accuracy(x_train, y_train, x_test, y_test, l2=1e-3, iterations=400):
-    center, scale = x_train.mean(0), x_train.std(0) + 1e-2
+    center, scale = x_train.mean(0), x_train.std(0).clamp_min(0.05)
     x_train, x_test = (x_train - center) / scale, (x_test - center) / scale
     w = torch.zeros(x_train.shape[1], device=DEVICE, requires_grad=True)
     b = torch.zeros(1, device=DEVICE, requires_grad=True)
@@ -156,24 +157,28 @@ def facing_road(frames, max_heading_error):
     return (state["on_road"] > 0.5) & (np.abs(state["heading_error"]) < max_heading_error)
 
 
-def sign_probe(frames, codes, held_out, log):
+def sign_probe(frames, codes, fold, log):
+    distance = frames["sign_ahead_distance"]
     eligible = facing_road(frames, 0.3) & (frames["sign_ahead_direction"] != 0) & (frames["sign_spacing"] >= frames["fog_far"])
     if not eligible.any():
         log("  no series with signs farther apart than the fog")
         return
     target = torch.from_numpy((frames["sign_ahead_direction"] == 1).astype(np.float32)).to(DEVICE)
+    sign = np.zeros(len(distance), np.int64)
+    sign[eligible] = frames["episode"][eligible].astype(np.int64) * 100_000 + np.round(frames["state"]["s"][eligible] + distance[eligible]).astype(np.int64)
     pixels = lambda i: to_device(frames["images"], i).flatten(1)
     code = lambda i: torch.from_numpy(codes[i]).to(DEVICE)
-    log("  sign ahead   train/test    pixels    code")
+    log("  sign ahead    frames   signs    pixels    code")
     for low, high in SIGN_BINS:
-        selected = eligible & (frames["sign_ahead_distance"] >= low) & (frames["sign_ahead_distance"] < high)
-        train_idx, test_idx = np.flatnonzero(selected & ~held_out), np.flatnonzero(selected & held_out)
-        if len(train_idx) == 0 or len(test_idx) == 0:
-            continue
-        from_pixels = linear_probe_accuracy(pixels(train_idx), target[train_idx], pixels(test_idx), target[test_idx], l2=1e-2)
-        from_code = linear_probe_accuracy(code(train_idx), target[train_idx], code(test_idx), target[test_idx])
+        selected = np.flatnonzero(eligible & (distance >= low) & (distance < high))
+        correct = np.zeros(2)
+        for k in range(FOLDS):
+            train_idx, test_idx = selected[fold[selected] != k], selected[fold[selected] == k]
+            correct[0] += len(test_idx) * linear_probe_accuracy(pixels(train_idx), target[train_idx], pixels(test_idx), target[test_idx], l2=1e-2)
+            correct[1] += len(test_idx) * linear_probe_accuracy(code(train_idx), target[train_idx], code(test_idx), target[test_idx])
+        accuracy = 100 * correct / len(selected)
         label = f"{low}-{high} m"
-        log(f"  {label:10s} {len(train_idx):6d}/{len(test_idx):<6d}  {100 * from_pixels:5.1f} %  {100 * from_code:5.1f} %")
+        log(f"  {label:10s} {len(selected):8d} {len(np.unique(sign[selected])):7d}   {accuracy[0]:5.1f} %   {accuracy[1]:5.1f} %")
 
 
 def state_probe(frames, codes, held_out, rng, log):
@@ -266,8 +271,8 @@ def main():
     np.savez(args.out / "codes.npz", codes=codes, episode=frames["episode"], series=frames["series"], step=frames["step"], series_names=np.array(args.series))
     log(f"Encoded {n} frames in {time.time() - start:.0f} s")
 
-    log("\nSign direction from a single frame (linear probe, held-out episodes, chance = 50 %)")
-    sign_probe(frames, codes, held_out, log)
+    log(f"\nSign direction from a single frame (linear probe, {FOLDS}-fold cross-validation over episodes, chance = 50 %)")
+    sign_probe(frames, codes, rng.permutation(episodes)[frames["episode"]] % FOLDS, log)
 
     log("\nCar state from the code (small MLP probe, on-road frames, held-out episodes)")
     state_probe(frames, codes, held_out, rng, log)

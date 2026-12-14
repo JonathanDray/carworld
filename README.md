@@ -29,7 +29,21 @@ collect/collect.sh signs_160 200000 "signs=1&distance=160"
 Requirements: PyTorch and Matplotlib.
 
 ```bash
-python algorithms/vae.py SERIES
+python algorithms/vae.py SERIES...
 ```
 
-The VAE compresses each camera image into 32 numbers. The script checks what these numbers keep and saves reconstructions to `algorithms/runs/vae/`.
+The VAE compresses each camera image into 32 numbers and draws it back. Trained on 400,000 frames with a sign 160 m or 10 m before each turn (88 s on an RTX 4060), it keeps the road but loses the signs.
+
+![VAE reconstructions](docs/vae-signs.png)
+
+Top: camera. Middle: image drawn back from the 32 numbers. Bottom: image drawn from 32 random numbers.
+
+A linear classifier reads the turn direction of the sign ahead (chance = 50 %):
+
+| sign ahead | from the pixels | from the 32 numbers |
+|---|---|---|
+| 10-15 m | 95.8 % | 68.3 % |
+| 15-20 m | 96.5 % | 61.8 % |
+| 20-25 m | 95.0 % | 56.0 % |
+
+From the same 32 numbers, a small network still recovers the car's lateral offset (R² = 0.99) and heading (R² = 0.89).
