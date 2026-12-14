@@ -16,6 +16,12 @@ Requirements: Python 3.10+ with NumPy, and Chrome.
 
 Each car sees the road through a 64 × 64 camera on its hood. Episodes are saved to `data/<series>/` as `.npz` files with the camera images, the actions and the true state of the car.
 
+To collect without a window (Linux or WSL), `collect/collect.sh` runs headless Chrome until a series has enough frames:
+
+```bash
+collect/collect.sh signs_160 200000 "signs=1&distance=160"
+```
+
 ![Model input](docs/model-input.png)
 
 ## First test: a VAE
