@@ -114,6 +114,10 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class EpisodeServer(ThreadingHTTPServer):
+    request_queue_size = 128
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--port", type=int, default=8770)
@@ -121,7 +125,7 @@ def main():
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA_DIR, help="where episodes are stored")
     args = parser.parse_args()
     store = EpisodeStore(args.data.resolve())
-    server = ThreadingHTTPServer((args.host, args.port), partial(Handler, store=store))
+    server = EpisodeServer((args.host, args.port), partial(Handler, store=store))
     print(f"CarWorld on http://localhost:{args.port}/  (episodes -> {store.directory})", flush=True)
     try:
         server.serve_forever()

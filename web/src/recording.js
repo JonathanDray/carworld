@@ -40,6 +40,7 @@ export class EpisodeRecorder {
     const header = {
       ...this.meta,
       version: FORMAT_VERSION,
+      view: cfg.view,
       length,
       end_reason: endReason,
       image_size: cfg.imageSize,
@@ -56,13 +57,20 @@ export class EpisodeRecorder {
       track_curvature: round(track.curvatures, 7),
     };
     const json = new TextEncoder().encode(JSON.stringify(header));
-    return new Blob([
+    const parts = [
       new Uint32Array([json.length]),
       json,
       this.images.subarray(0, length * this.imageBytes),
       this.actions.subarray(0, length * 3),
       this.states.subarray(0, length * STATE_FIELDS.length),
-    ]);
+    ];
+    const body = new Uint8Array(parts.reduce((total, part) => total + part.byteLength, 0));
+    let offset = 0;
+    for (const part of parts) {
+      body.set(new Uint8Array(part.buffer, part.byteOffset, part.byteLength), offset);
+      offset += part.byteLength;
+    }
+    return body;
   }
 }
 
