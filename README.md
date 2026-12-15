@@ -4,25 +4,7 @@ A 3D driving environment for testing reinforcement learning and world-model algo
 
 ![CarWorld](docs/screenshot.png)
 
-## Run
-
-Requirements: Python 3.10+ with NumPy, and Chrome.
-
-```bash
-./run.sh                    # drive with the keyboard (C switches camera)
-./run.sh "mode=collect"     # 16 autopilot cars record episodes
-./run.sh --stop
-```
-
-Each car sees the road through a 64 × 64 camera on its hood. Episodes are saved to `data/<series>/` as `.npz` files with the camera images, the actions and the true state of the car.
-
-To collect without a window (Linux or WSL), `collect/collect.sh` runs headless Chrome until a series has enough frames:
-
-```bash
-collect/collect.sh signs_160 200000 "signs=1&distance=160"
-```
-
-![Model input](docs/model-input.png)
+The game, to drive, record episodes or collect them without a window, is in [game/](game). The algorithms read the episodes from `data/<series>/`: the 64 × 64 camera image of each frame, the action and the true state of the car.
 
 ## First test: a VAE
 
@@ -51,7 +33,7 @@ From the same 32 numbers, a small network still recovers the car's lateral offse
 To watch the VAE while driving, start the server with a checkpoint and a Python that has PyTorch:
 
 ```bash
-PYTHON=path/to/python VAE=algorithms/runs/vae/vae.pt ./run.sh "signs=1&distance=160"
+PYTHON=path/to/python VAE=algorithms/runs/vae/vae.pt game/run.sh "signs=1&distance=160"
 ```
 
 The side panel then shows the camera next to the image the VAE draws back from its 32 numbers.

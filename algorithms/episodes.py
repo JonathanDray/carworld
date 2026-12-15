@@ -1,4 +1,4 @@
-"""Load CarWorld episodes recorded by server/server.py."""
+"""Load CarWorld episodes recorded by game/server/server.py."""
 
 import argparse
 import json

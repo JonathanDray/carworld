@@ -13,8 +13,9 @@ from pathlib import Path
 
 import numpy as np
 
-ROOT = Path(__file__).resolve().parent.parent
-WEB_DIR = ROOT / "web"
+GAME_DIR = Path(__file__).resolve().parent.parent
+ROOT = GAME_DIR.parent
+WEB_DIR = GAME_DIR / "web"
 DEFAULT_DATA_DIR = ROOT / "data"
 TRACK_KEYS = ("track_x", "track_z", "track_heading", "track_curvature")
 IMAGE_BYTES = 64 * 64 * 3

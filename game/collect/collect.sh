@@ -2,18 +2,18 @@
 set -euo pipefail
 
 if [ $# -lt 2 ]; then
-  echo "usage: collect/collect.sh SERIES FRAMES [URL_OPTIONS]" >&2
-  echo "example: collect/collect.sh signs_160 200000 'signs=1&distance=160'" >&2
+  echo "usage: game/collect/collect.sh SERIES FRAMES [URL_OPTIONS]" >&2
+  echo "example: game/collect/collect.sh signs_160 200000 'signs=1&distance=160'" >&2
   exit 1
 fi
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+GAME="$(cd "$(dirname "$0")/.." && pwd)"
 SERIES=$1
 FRAMES=$2
 OPTIONS=${3:-}
 PORT=${PORT:-8771}
 PYTHON=${PYTHON:-python3}
-DATA=${DATA:-$ROOT/data}
+DATA=${DATA:-$(dirname "$GAME")/data}
 CHROME=${CHROME:-$(command -v google-chrome || command -v chromium || command -v chromium-browser || true)}
 
 if [ -z "$CHROME" ]; then
@@ -41,7 +41,7 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
-"$PYTHON" "$ROOT/server/server.py" --port "$PORT" --host 127.0.0.1 --data "$DATA" > "$WORK/server.log" 2>&1 &
+"$PYTHON" "$GAME/server/server.py" --port "$PORT" --host 127.0.0.1 --data "$DATA" > "$WORK/server.log" 2>&1 &
 SERVER_PID=$!
 for _ in $(seq 50); do
   curl -sf "http://127.0.0.1:$PORT/status" > /dev/null && break

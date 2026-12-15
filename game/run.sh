@@ -1,5 +1,11 @@
 #!/usr/bin/env bash
 set -euo pipefail
+
+absolute() {
+  echo "$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
+}
+if [[ -n "${DATA:-}" ]]; then DATA=$(absolute "$DATA"); fi
+if [[ -n "${VAE:-}" ]]; then VAE=$(absolute "$VAE"); fi
 cd "$(dirname "$0")"
 
 PORT="${PORT:-8770}"

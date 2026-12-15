@@ -76,6 +76,6 @@ export class VaeView {
   statusLine() {
     if (this.available) return `VAE: ${this.milliseconds.toFixed(0)} ms per image · error ${this.error.toFixed(1)}/255 per channel`;
     if (this.lastError) return `<span class="warn">VAE: stopped (${this.lastError})</span>`;
-    return 'VAE: off (start with VAE=path/to/vae.pt ./run.sh)';
+    return 'VAE: off (start with VAE=path/to/vae.pt game/run.sh)';
   }
 }

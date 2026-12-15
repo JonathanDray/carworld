@@ -113,7 +113,7 @@ function checkRecorder() {
       vae.available = cfg.mode === 'drive' && Boolean(status.vae);
     })
     .catch(() => {
-      recorderStatus = '<span class="warn">recorder: offline (start ./run.sh), nothing will be saved</span>';
+      recorderStatus = '<span class="warn">recorder: offline (start game/run.sh), nothing will be saved</span>';
     });
 }
 
