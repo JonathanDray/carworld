@@ -1,0 +1,53 @@
+Data: 401513 frames (4.9 GB) from 523 episodes, 52 held out, loaded in 19 s
+Frames with a sign 5-30 m ahead: 16.4 % of the data and of each batch (natural frequency, no labels)
+VQ tokens: 16 tokens on a 4 x 4 grid, codebook of 512 vectors of size 32, at most 144 bits
+  2,740,835 parameters, 6000 steps of 256 frames
+  step     1  error   710.6 (61.3/255 per channel)  VQ  17.9  used 1     1 s
+  step   500  error    58.0 (17.5/255 per channel)  VQ   1.6  used 496    78 s
+  step  1000  error    46.1 (15.6/255 per channel)  VQ   2.4  used 511   104 s
+  step  1500  error    38.3 (14.2/255 per channel)  VQ   2.6  used 512   130 s
+  step  2000  error    33.0 (13.2/255 per channel)  VQ   2.7  used 512   154 s
+  step  2500  error    29.1 (12.4/255 per channel)  VQ   2.9  used 512   180 s
+  step  3000  error    32.5 (13.1/255 per channel)  VQ   3.1  used 512   201 s
+  step  3500  error    28.5 (12.3/255 per channel)  VQ   3.0  used 512   208 s
+  step  4000  error    29.1 (12.4/255 per channel)  VQ   3.1  used 512   215 s
+  step  4500  error    24.4 (11.4/255 per channel)  VQ   2.9  used 512   222 s
+  step  5000  error    26.6 (11.9/255 per channel)  VQ   3.1  used 512   233 s
+  step  5500  error    26.5 (11.8/255 per channel)  VQ   3.1  used 512   240 s
+  step  6000  error    24.5 (11.4/255 per channel)  VQ   3.0  used 512   247 s
+  unused tokens restarted during training: 941
+  held-out episodes: error 27.1 (12.0/255 per channel)
+Training: 247 s
+Encoded 401513 frames in 4 s
+
+Sign direction from a single frame (linear probe, 5-fold cross-validation over episodes, chance = 50 %)
+  sign ahead    frames   signs     pixels   vectors   one-hot
+  5-10 m         4164     553     73.7 %    70.5 %    65.8 %
+  10-15 m        4500     571     95.2 %    87.2 %    80.7 %
+  15-20 m        4887     595     94.3 %    71.4 %    65.6 %
+  20-25 m        5957     630     92.0 %    54.4 %    51.2 %
+  25-30 m        3606     636     66.7 %    50.6 %    49.6 %
+  30-35 m        2953     377     50.9 %    51.2 %    54.6 %
+  40-60 m       12229     420     52.1 %    49.5 %    48.6 %
+
+Car state from the code (small MLP probe, on-road frames, held-out episodes)
+  lateral offset                         R² = 0.99
+  heading error                          R² = 0.91
+  track curvature under the car          R² = 0.58
+  speed (not visible in a single frame)  R² = -0.10
+
+Where the information sits
+  tokens used at least once: 512 of 512
+  entropy summed over cells: 119.3 bits (upper bound on what the tokens carry; max 144)
+  entropy per cell in bits (top row = top of the image):
+      6.9   6.9   7.1   7.1
+      7.6   7.6   7.7   7.6
+      7.8   8.1   8.0   7.7
+      7.3   7.4   7.5   7.2
+  sign probe at 10-15 m from the token of one cell only, one-hot (%):
+      48.2   59.0   80.1   76.6
+      49.8   51.4   58.0   60.4
+      48.3   49.4   48.8   49.2
+      46.0   47.8   44.8   48.4
+
+Samples: experiments/sign-tokens/runs/tokens512/samples.png

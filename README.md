@@ -55,3 +55,5 @@ PYTHON=path/to/python VAE=algorithms/runs/vae/vae.pt ./run.sh "signs=1&distance=
 ```
 
 The side panel then shows the camera next to the image the VAE draws back from its 32 numbers.
+
+Follow-up: [experiments/sign-tokens](experiments/sign-tokens) asks why the sign is lost. It is rare, and discrete tokens (a VQ-VAE, as in IRIS) keep it without labels, while a VAE with as many bits does not.

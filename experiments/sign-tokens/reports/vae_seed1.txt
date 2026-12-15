@@ -1,0 +1,37 @@
+Data: 401513 frames (4.9 GB) from 523 episodes, 52 held out, loaded in 18 s
+Frames with a sign 5-30 m ahead: 16.4 % of the data, 16 % of each batch
+VAE: 4,348,547 parameters (decoder width x1), KL tolerance 16 nats, 6000 steps of 256 frames
+  step     1  error   713.8 (61.5/255 per channel)  KL   0.0     1 s
+  step   500  error    75.1 (19.9/255 per channel)  KL  16.9     6 s
+  step  1000  error    55.1 (17.1/255 per channel)  KL  17.0    12 s
+  step  1500  error    51.2 (16.5/255 per channel)  KL  16.4    17 s
+  step  2000  error    48.6 (16.0/255 per channel)  KL  17.6    23 s
+  step  2500  error    47.6 (15.9/255 per channel)  KL  17.2    29 s
+  step  3000  error    46.4 (15.7/255 per channel)  KL  17.6    37 s
+  step  3500  error    40.0 (14.6/255 per channel)  KL  17.6    43 s
+  step  4000  error    40.8 (14.7/255 per channel)  KL  18.0    48 s
+  step  4500  error    39.2 (14.4/255 per channel)  KL  18.0    54 s
+  step  5000  error    39.6 (14.5/255 per channel)  KL  18.5    59 s
+  step  5500  error    38.5 (14.3/255 per channel)  KL  18.0    67 s
+  step  6000  error    37.8 (14.1/255 per channel)  KL  18.1    73 s
+  held-out episodes: error 34.7 (13.6/255 per channel)
+Training: 74 s
+Encoded 401513 frames in 4 s
+
+Sign direction from a single frame (linear probe, 5-fold cross-validation over episodes, chance = 50 %)
+  sign ahead    frames   signs    pixels    code
+  5-10 m         4164     553    76.3 %    59.1 %
+  10-15 m        4500     571    95.2 %    67.8 %
+  15-20 m        4887     595    95.8 %    60.5 %
+  20-25 m        5957     630    92.2 %    53.8 %
+  25-30 m        3606     636    64.9 %    53.8 %
+  30-35 m        2953     377    49.4 %    53.2 %
+  40-60 m       12229     420    49.5 %    52.1 %
+
+Car state from the code (small MLP probe, on-road frames, held-out episodes)
+  lateral offset                         R² = 0.99
+  heading error                          R² = 0.74
+  track curvature under the car          R² = 0.59
+  speed (not visible in a single frame)  R² = 0.07
+
+Samples: experiments/sign-tokens/runs/vae_seed1/samples.png

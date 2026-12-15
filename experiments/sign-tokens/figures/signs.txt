@@ -1,0 +1,8 @@
+Sign 8.5-11.5 m ahead. Pixels: mean over 12 frames. Right color: 228 frames with at least 10 sign pixels in the camera.
+                                    pixels  right color
+  camera                              43.4      100.0 %
+  VAE                                  0.0       69.8 %
+  VAE, KL tolerance 64                 0.0       76.3 %
+  VQ-VAE, 3 tokens                     0.0       58.6 %
+  VQ-VAE, 64 tokens                    0.0       96.2 %
+  VQ-VAE, 512 tokens                   0.0       99.5 %
