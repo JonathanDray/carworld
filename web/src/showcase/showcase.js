@@ -73,6 +73,7 @@ export class Showcase {
     this.landscape = null;
     this.track = null;
     this.cameraReady = false;
+    this.cameraHeading = 0;
     this.time = 0;
   }
 
@@ -138,12 +139,18 @@ export class Showcase {
       camera.lookAt(pose.x + 10 * fx, height - 10 * pitchDown, pose.z + 10 * fz);
       camera.fov = fovDeg;
     } else {
-      const target = new THREE.Vector3(pose.x - CHASE_DISTANCE * fx, CHASE_HEIGHT, pose.z - CHASE_DISTANCE * fz);
-      if (this.cameraReady) camera.position.lerp(target, 1 - Math.exp(-dt * 5));
-      else camera.position.copy(target);
+      if (this.cameraReady) {
+        const turn = pose.heading - this.cameraHeading;
+        this.cameraHeading += Math.atan2(Math.sin(turn), Math.cos(turn)) * (1 - Math.exp(-dt * 5));
+      } else {
+        this.cameraHeading = pose.heading;
+      }
+      const cx = Math.cos(this.cameraHeading);
+      const cz = Math.sin(this.cameraHeading);
+      camera.position.set(pose.x - CHASE_DISTANCE * cx, CHASE_HEIGHT, pose.z - CHASE_DISTANCE * cz);
       if (!onRoad && speed > 2) camera.position.y += (Math.random() - 0.5) * 0.05 * Math.min(speed, 15) / 15;
       camera.lookAt(pose.x + 3 * fx, 1.0, pose.z + 3 * fz);
-      camera.fov = 60 + 0.4 * Math.min(speed, 30);
+      camera.fov = 60 + 0.2 * Math.min(speed, 30);
     }
     camera.updateProjectionMatrix();
     this.cameraReady = true;
