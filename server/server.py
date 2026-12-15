@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Serve the CarWorld web app and store the episodes it records as .npz files."""
+"""Serve the CarWorld web app, store the episodes it records as .npz files and optionally run a trained VAE on the camera image."""
 
 import argparse
 import json
 import re
 import struct
+import sys
 import threading
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
@@ -16,6 +17,7 @@ ROOT = Path(__file__).resolve().parent.parent
 WEB_DIR = ROOT / "web"
 DEFAULT_DATA_DIR = ROOT / "data"
 TRACK_KEYS = ("track_x", "track_z", "track_heading", "track_curvature")
+IMAGE_BYTES = 64 * 64 * 3
 
 
 def series_name(raw: str) -> str:
@@ -76,9 +78,37 @@ def decode_episode(payload: bytes) -> tuple[dict, dict]:
     return header, {"images": images, "actions": actions, "states": states, **track}
 
 
+class VaeService:
+    def __init__(self, checkpoint: Path):
+        import torch
+
+        sys.path.insert(0, str(ROOT / "algorithms"))
+        from vae import VAE
+
+        torch.set_num_threads(2)
+        self.torch = torch
+        self.model = VAE()
+        self.model.load_state_dict(torch.load(checkpoint, map_location="cpu"))
+        self.model.eval()
+        self.lock = threading.Lock()
+
+    def run(self, payload: bytes) -> bytes:
+        if len(payload) != IMAGE_BYTES:
+            raise ValueError(f"expected a 64 x 64 RGB image ({IMAGE_BYTES} bytes), got {len(payload)} bytes")
+        torch = self.torch
+        image = np.frombuffer(payload, np.uint8).reshape(1, 64, 64, 3)
+        x = torch.from_numpy(image.copy()).permute(0, 3, 1, 2).float().div(255)
+        with self.lock, torch.no_grad():
+            code, _ = self.model.encode(x)
+            reconstruction = self.model.decode(code)
+        pixels = (reconstruction.clamp(0, 1).permute(0, 2, 3, 1) * 255).round().to(torch.uint8).numpy()
+        return pixels.tobytes() + code.numpy().astype("<f4").tobytes()
+
+
 class Handler(SimpleHTTPRequestHandler):
-    def __init__(self, *args, store: EpisodeStore, **kwargs):
+    def __init__(self, *args, store: EpisodeStore, vae: VaeService | None, **kwargs):
         self.store = store
+        self.vae = vae
         super().__init__(*args, directory=str(WEB_DIR), **kwargs)
 
     def end_headers(self):
@@ -93,12 +123,21 @@ class Handler(SimpleHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(data)
 
+    def send_bytes(self, body: bytes):
+        self.send_response(200)
+        self.send_header("Content-Type", "application/octet-stream")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
     def do_GET(self):
         if self.path.split("?")[0] == "/status":
-            return self.send_json(200, {"series": self.store.counts(), "data_dir": str(self.store.directory)})
+            return self.send_json(200, {"series": self.store.counts(), "data_dir": str(self.store.directory), "vae": self.vae is not None})
         return super().do_GET()
 
     def do_POST(self):
+        if self.path == "/vae":
+            return self.run_vae()
         if self.path != "/episode":
             return self.send_json(404, {"error": "not found"})
         try:
@@ -109,6 +148,15 @@ class Handler(SimpleHTTPRequestHandler):
         relative = path.relative_to(self.store.directory)
         print(f"{relative}  {header['length']:4d} steps  driver={header.get('driver')}  end={header.get('end_reason')}", flush=True)
         return self.send_json(200, {"ok": True, "file": str(relative)})
+
+    def run_vae(self):
+        if self.vae is None:
+            return self.send_json(404, {"error": "no VAE loaded (start the server with --vae)"})
+        try:
+            body = self.vae.run(self.rfile.read(int(self.headers["Content-Length"])))
+        except Exception as error:
+            return self.send_json(400, {"error": f"{type(error).__name__}: {error}"})
+        return self.send_bytes(body)
 
     def log_message(self, format, *args):
         pass
@@ -123,10 +171,14 @@ def main():
     parser.add_argument("--port", type=int, default=8770)
     parser.add_argument("--host", default="0.0.0.0")
     parser.add_argument("--data", type=Path, default=DEFAULT_DATA_DIR, help="where episodes are stored")
+    parser.add_argument("--vae", type=Path, help="vae.pt checkpoint to run on the camera image (needs PyTorch)")
     args = parser.parse_args()
     store = EpisodeStore(args.data.resolve())
-    server = EpisodeServer((args.host, args.port), partial(Handler, store=store))
+    vae = VaeService(args.vae) if args.vae else None
+    server = EpisodeServer((args.host, args.port), partial(Handler, store=store, vae=vae))
     print(f"CarWorld on http://localhost:{args.port}/  (episodes -> {store.directory})", flush=True)
+    if vae:
+        print(f"VAE loaded from {args.vae}", flush=True)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

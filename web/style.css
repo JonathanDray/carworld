@@ -55,7 +55,7 @@ main {
 }
 
 aside {
-  width: 340px;
+  width: 400px;
   display: flex;
   flex-direction: column;
   gap: 12px;
@@ -82,6 +82,39 @@ h1 {
   display: block;
   width: 256px;
   image-rendering: pixelated;
+}
+
+figure {
+  margin: 0;
+}
+
+.pair {
+  display: flex;
+  gap: 12px;
+}
+
+.vae-only {
+  display: none;
+}
+
+#model-card.with-vae .vae-only {
+  display: block;
+}
+
+#model-card.with-vae #preview,
+#vae-image {
+  display: block;
+  width: 184px;
+  image-rendering: pixelated;
+}
+
+.pair + .vae-only {
+  margin-top: 10px;
+}
+
+#vae-code {
+  display: block;
+  width: 100%;
 }
 
 .help {

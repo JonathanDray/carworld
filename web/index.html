@@ -25,9 +25,21 @@
       <h1>CarWorld</h1>
       <div id="status">loading…</div>
 
-      <section class="card">
-        <div class="label" id="preview-label">Model input (64 × 64)</div>
-        <canvas id="preview"></canvas>
+      <section class="card" id="model-card">
+        <div class="pair">
+          <figure>
+            <div class="label" id="preview-label">Model input (64 × 64)</div>
+            <canvas id="preview"></canvas>
+          </figure>
+          <figure class="vae-only">
+            <div class="label">VAE: back from 32 numbers</div>
+            <canvas id="vae-image" width="64" height="64"></canvas>
+          </figure>
+        </div>
+        <div class="vae-only">
+          <div class="label">The 32 numbers</div>
+          <canvas id="vae-code" width="384" height="56"></canvas>
+        </div>
       </section>
 
       <div id="help" class="help"></div>

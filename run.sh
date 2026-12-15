@@ -12,8 +12,8 @@ if [[ "${1:-}" == "--stop" ]]; then
 fi
 
 if ! curl -s "http://localhost:$PORT/status" > /dev/null; then
-  nohup "$PYTHON" server/server.py --port "$PORT" ${DATA:+--data "$DATA"} >> "$LOG" 2>&1 &
-  for _ in $(seq 25); do
+  nohup "$PYTHON" server/server.py --port "$PORT" ${DATA:+--data "$DATA"} ${VAE:+--vae "$VAE"} >> "$LOG" 2>&1 &
+  for _ in $(seq 50); do
     curl -s "http://localhost:$PORT/status" > /dev/null && break
     sleep 0.2
   done

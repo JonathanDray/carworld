@@ -47,3 +47,11 @@ A linear classifier reads the turn direction of the sign ahead (chance = 50 %):
 | 20-25 m | 95.0 % | 56.0 % |
 
 From the same 32 numbers, a small network still recovers the car's lateral offset (R² = 0.99) and heading (R² = 0.89).
+
+To watch the VAE while driving, start the server with a checkpoint and a Python that has PyTorch:
+
+```bash
+PYTHON=path/to/python VAE=algorithms/runs/vae/vae.pt ./run.sh "signs=1&distance=160"
+```
+
+The side panel then shows the camera next to the image the VAE draws back from its 32 numbers.

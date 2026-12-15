@@ -5,11 +5,12 @@ import { STATE_FIELDS } from './sim/car.js';
 import { AutoDriver, RandomDriver, KeyboardDriver } from './sim/drivers.js';
 import { World } from './model/world.js';
 import { createCapture } from './model/capture.js';
+import { VaeView } from './model/vae-view.js';
 import { EpisodeRecorder, Uploader } from './recording.js';
 import { Showcase } from './showcase/showcase.js';
 
 const CAMERA_LABELS = { chase: 'chase', hood: 'hood', model: 'model input (64 × 64)' };
-const SIDE_PANEL_WIDTH = 390;
+const SIDE_PANEL_WIDTH = 450;
 
 const query = new URLSearchParams(location.search);
 const cfg = applyQuery(defaultConfig(), location.search);
@@ -22,6 +23,9 @@ const dom = {
   modelView: $('model-view'),
   preview: $('preview'),
   previewLabel: $('preview-label'),
+  modelCard: $('model-card'),
+  vaeImage: $('vae-image'),
+  vaeCode: $('vae-code'),
   status: $('status'),
   help: $('help'),
   speed: $('speed'),
@@ -44,6 +48,8 @@ const keys = new Set();
 const image = new Uint8Array(cfg.imageSize * cfg.imageSize * 3);
 const state = new Float32Array(STATE_FIELDS.length);
 const kmh = (speed) => Math.round(speed * 3.6);
+const vae = new VaeView(dom.vaeImage, dom.vaeCode);
+let vaeShown = false;
 let recorderStatus = 'recorder: checking…';
 
 function resize() {
@@ -51,21 +57,30 @@ function resize() {
   const height = Math.max(240, window.innerHeight - 24);
   renderer.setSize(width, height);
   showcase.resize(width, height);
-  const side = Math.min(width, height);
+  const aspect = dom.modelView.width / dom.modelView.height;
+  const viewHeight = Math.min(height, width / aspect);
+  const viewWidth = viewHeight * aspect;
   Object.assign(dom.modelView.style, {
-    width: `${side}px`,
-    height: `${side}px`,
-    left: `${(width - side) / 2}px`,
-    top: `${(height - side) / 2}px`,
+    width: `${viewWidth}px`,
+    height: `${viewHeight}px`,
+    left: `${(width - viewWidth) / 2}px`,
+    top: `${(height - viewHeight) / 2}px`,
   });
 }
 
 function present(world, action, alpha, dt) {
   const modelOnly = showcase.mode === 'model';
   dom.modelView.style.display = modelOnly ? 'block' : 'none';
+  dom.view.style.visibility = modelOnly ? 'hidden' : 'visible';
   if (modelOnly) {
+    const { width, height } = dom.modelView;
     modelViewContext.imageSmoothingEnabled = false;
-    modelViewContext.drawImage(dom.preview, 0, 0, dom.modelView.width, dom.modelView.height);
+    if (vaeShown) {
+      modelViewContext.drawImage(dom.preview, 0, 0, height, height);
+      modelViewContext.drawImage(dom.vaeImage, height, 0, height, height);
+    } else {
+      modelViewContext.drawImage(dom.preview, 0, 0, width, height);
+    }
   } else {
     showcase.follow(world, action, alpha, dt);
     showcase.render();
@@ -75,6 +90,14 @@ function present(world, action, alpha, dt) {
 function setCanvasSizes(width, height) {
   dom.preview.width = dom.modelView.width = width;
   dom.preview.height = dom.modelView.height = height;
+}
+
+function syncVaeLayout() {
+  if (vae.available === vaeShown) return;
+  vaeShown = vae.available;
+  dom.modelCard.classList.toggle('with-vae', vaeShown);
+  dom.modelView.width = cfg.imageSize * (vaeShown ? 2 : 1);
+  resize();
 }
 
 function uploadLine() {
@@ -87,6 +110,7 @@ function checkRecorder() {
     .then((response) => response.json())
     .then((status) => {
       recorderStatus = `recorder: ok (${status.series?.[cfg.series] ?? 0} episodes in “${cfg.series}”)`;
+      vae.available = cfg.mode === 'drive' && Boolean(status.vae);
     })
     .catch(() => {
       recorderStatus = '<span class="warn">recorder: offline (start ./run.sh), nothing will be saved</span>';
@@ -183,12 +207,15 @@ function runDrive() {
       step();
     }
     capture.draw(previewContext);
+    syncVaeLayout();
+    vae.update(image);
     present(world, lastAction, accumulator / cfg.dt, dt);
     const car = world.car;
     dom.speed.innerHTML = `${kmh(car.speed)}<small> km/h</small>${recording ? '<span class="rec"> ● REC</span>' : ''}`;
     dom.status.innerHTML = [
       `${car.onRoad ? 'on the road' : '<span class="warn">on the grass</span>'}${car.slipping ? ' · slipping' : ''}`,
-      `camera: ${CAMERA_LABELS[showcase.mode]}`,
+      `camera: ${CAMERA_LABELS[showcase.mode]}${showcase.mode === 'model' && vaeShown ? ' · right: VAE' : ''}`,
+      vae.statusLine(),
       recording ? `<span class="rec">● recording</span> (${recorder.length} steps)` : 'press R to record episodes',
       uploadLine(),
       recorderStatus,
